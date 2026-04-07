@@ -1,4 +1,4 @@
-"""v5: Grid-searched alpha and TF-IDF params. Kaggle: 0.781"""
+"""v6: Trigrams + summary 3x + helpfulness + text length. Kaggle: 0.757"""
 import pandas as pd
 import numpy as np
 from scipy.sparse import hstack, csr_matrix
@@ -16,11 +16,11 @@ def main():
     for d in [labeled, to_predict]:
         d["Summary"] = d["Summary"].fillna("")
         d["Text"] = d["Text"].fillna("")
-        d["combined_text"] = d["Summary"] + " " + d["Text"] + " " + d["Summary"]
+        d["combined_text"] = d["Summary"] + " " + d["Summary"] + " " + d["Text"] + " " + d["Summary"]
     predict_df = to_predict[to_predict["Id"].isin(test_ids["Id"])].copy()
     predict_df = predict_df.set_index("Id").loc[test_ids["Id"]].reset_index()
 
-    tfidf = TfidfVectorizer(max_features=50000, ngram_range=(1,2), min_df=5, max_df=0.9,
+    tfidf = TfidfVectorizer(max_features=50000, ngram_range=(1,3), min_df=5, max_df=0.9,
         stop_words="english", sublinear_tf=True, dtype=np.float32)
     X_train_tfidf = tfidf.fit_transform(labeled["combined_text"].values)
     X_test_tfidf = tfidf.transform(predict_df["combined_text"].values)
@@ -33,7 +33,6 @@ def main():
     product_sum = labeled.groupby("ProductId")["Score"].transform("sum")
     product_count = labeled.groupby("ProductId")["Score"].transform("count")
     train_product_avg = np.where(product_count > 1, (product_sum - y) / (product_count - 1), global_mean)
-
     user_means = labeled.groupby("UserId")["Score"].mean()
     product_means = labeled.groupby("ProductId")["Score"].mean()
     test_user_avg = predict_df["UserId"].map(user_means).fillna(global_mean).values
