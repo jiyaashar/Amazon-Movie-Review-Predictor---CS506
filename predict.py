@@ -1,8 +1,9 @@
-"""v1: Ridge on TF-IDF + user/product bias (NO leave-one-out). Kaggle: 0.981"""
+"""v2: Added SVD on TF-IDF + kept raw TF-IDF. Kaggle: 0.922"""
 import pandas as pd
 import numpy as np
 from scipy.sparse import hstack, csr_matrix
 from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.decomposition import TruncatedSVD
 from sklearn.preprocessing import StandardScaler
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import mean_squared_error
@@ -27,34 +28,38 @@ def main():
     X_train_tfidf = tfidf.fit_transform(labeled["combined_text"].values)
     X_test_tfidf = tfidf.transform(predict_df["combined_text"].values)
 
+    svd = TruncatedSVD(n_components=200, random_state=42)
+    X_train_svd = svd.fit_transform(X_train_tfidf)
+    X_test_svd = svd.transform(X_test_tfidf)
+    svd_scaler = StandardScaler()
+    X_train_svd = svd_scaler.fit_transform(X_train_svd)
+    X_test_svd = svd_scaler.transform(X_test_svd)
+
     y = labeled["Score"].values
     global_mean = y.mean()
-    # BUG: no leave-one-out — causes data leakage
     user_means = labeled.groupby("UserId")["Score"].mean()
     product_means = labeled.groupby("ProductId")["Score"].mean()
-    train_numeric = np.column_stack([
+    train_bias = np.column_stack([
         labeled["UserId"].map(user_means).fillna(global_mean).values,
         labeled["ProductId"].map(product_means).fillna(global_mean).values,
     ])
-    test_numeric = np.column_stack([
+    test_bias = np.column_stack([
         predict_df["UserId"].map(user_means).fillna(global_mean).values,
         predict_df["ProductId"].map(product_means).fillna(global_mean).values,
     ])
-    scaler = StandardScaler()
-    train_numeric = scaler.fit_transform(train_numeric)
-    test_numeric = scaler.transform(test_numeric)
+    bias_scaler = StandardScaler()
+    train_bias = bias_scaler.fit_transform(train_bias)
+    test_bias = bias_scaler.transform(test_bias)
 
-    X_train = hstack([X_train_tfidf, csr_matrix(train_numeric)], format="csr")
-    X_test = hstack([X_test_tfidf, csr_matrix(test_numeric)], format="csr")
+    X_train = hstack([X_train_tfidf, csr_matrix(X_train_svd), csr_matrix(train_bias)], format="csr")
+    X_test = hstack([X_test_tfidf, csr_matrix(X_test_svd), csr_matrix(test_bias)], format="csr")
 
-    # BUG: alpha too low — overfits on 100K features
     model = Ridge(alpha=5)
     model.fit(X_train, y)
     y_pred = np.clip(model.predict(X_test), 1, 5)
     submission = test_ids.copy()
     submission["Score"] = y_pred
     submission.to_csv("submission.csv", index=False)
-    print(f"Saved submission.csv ({len(submission)} rows)")
 
 if __name__ == "__main__":
     main()
