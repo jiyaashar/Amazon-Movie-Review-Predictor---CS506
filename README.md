@@ -8,15 +8,11 @@
 
 ```bash
 python3 -m venv venv
-source venv/bin/activate      # On Mac/Linux
-make install                   # pip install -r requirements.txt
-
-# Place train.csv, test.csv, sample.csv from Kaggle in this directory
-make run                       # python predict.py
-# Upload the generated submission.csv to Kaggle
-
-# To regenerate the plots below:
-python visualize.py
+source venv/bin/activate
+make install
+# Place train.csv, test.csv, sample.csv in this directory
+make run
+# submission.csv is generated — upload to Kaggle
 ```
 
 ---
@@ -190,9 +186,5 @@ Each version's code is preserved in the `versions/` directory.
 | `predict.py` | Final pipeline |
 | `finalcodetemplate.ipynb` | whole code with starter code template |
 | `visualize.py` | Generates all plots referenced in this README |
-| `versions/predict_v1.py` | Version 1: Ridge + bigrams (RMSE 0.781) |
-| `versions/predict_v2.py` | Version 2: + trigrams (RMSE 0.753) |
-| `versions/predict_v3.py` | Version 3: + numeric features (RMSE 0.753) |
-| `versions/predict_v4.py` | Version 4: + char TF-IDF + RF stacking (RMSE 0.697) |
 | `requirements.txt` | Python dependencies |
 | `Makefile` | `make install` / `make run` |
