@@ -1,12 +1,9 @@
-"""v2: Added SVD on TF-IDF + kept raw TF-IDF. Kaggle: 0.922"""
+"""v3: SVD only (removed raw TF-IDF). Kaggle: 1.000"""
 import pandas as pd
 import numpy as np
-from scipy.sparse import hstack, csr_matrix
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.decomposition import TruncatedSVD
 from sklearn.preprocessing import StandardScaler
-from sklearn.model_selection import train_test_split
-from sklearn.metrics import mean_squared_error
 from sklearn.linear_model import Ridge
 import warnings
 warnings.filterwarnings("ignore")
@@ -23,12 +20,12 @@ def main():
     predict_df = to_predict[to_predict["Id"].isin(test_ids["Id"])].copy()
     predict_df = predict_df.set_index("Id").loc[test_ids["Id"]].reset_index()
 
-    tfidf = TfidfVectorizer(max_features=100000, ngram_range=(1,2), min_df=3, max_df=0.95,
+    tfidf = TfidfVectorizer(max_features=50000, ngram_range=(1,2), min_df=5, max_df=0.9,
         stop_words="english", sublinear_tf=True, dtype=np.float32)
     X_train_tfidf = tfidf.fit_transform(labeled["combined_text"].values)
     X_test_tfidf = tfidf.transform(predict_df["combined_text"].values)
 
-    svd = TruncatedSVD(n_components=200, random_state=42)
+    svd = TruncatedSVD(n_components=300, random_state=42)
     X_train_svd = svd.fit_transform(X_train_tfidf)
     X_test_svd = svd.transform(X_test_tfidf)
     svd_scaler = StandardScaler()
@@ -51,10 +48,10 @@ def main():
     train_bias = bias_scaler.fit_transform(train_bias)
     test_bias = bias_scaler.transform(test_bias)
 
-    X_train = hstack([X_train_tfidf, csr_matrix(X_train_svd), csr_matrix(train_bias)], format="csr")
-    X_test = hstack([X_test_tfidf, csr_matrix(X_test_svd), csr_matrix(test_bias)], format="csr")
+    X_train = np.hstack([X_train_svd, train_bias])
+    X_test = np.hstack([X_test_svd, test_bias])
 
-    model = Ridge(alpha=5)
+    model = Ridge(alpha=0.01)
     model.fit(X_train, y)
     y_pred = np.clip(model.predict(X_test), 1, 5)
     submission = test_ids.copy()
