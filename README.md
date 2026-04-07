@@ -1,10 +1,10 @@
-# CS506 Spring 2026 — Applied Midterm
+# Jiya Ashar Applied Midterm
 
 **Kaggle Public RMSE: 0.697 | Best Rank: #13**
 
 ## How to Run
 
-**Python 3.11+** required. All libraries are standard scikit-learn — no deep learning or boosting.
+**Python 3.11+** required. All libraries are standard scikit-learn 
 
 ```bash
 python3 -m venv venv
@@ -21,45 +21,40 @@ python visualize.py
 
 ---
 
-## Process: How I Got My Best Result
+## Process
 
 ### Step 1: Understanding the Data
 
-The dataset contains ~140K Amazon movie reviews. 126K have star ratings (1–5), and ~14K have ratings removed — those are what we predict. Kaggle scores predictions using RMSE (root mean squared error), which means being close to the true score matters more than getting it exactly right.
+The dataset contains ~140K Amazon movie reviews. 
+126K have star ratings (1–5), and ~14K have ratings removed (are what we predict). 
+Kaggle scores predictions using RMSE (root mean squared error), which means being close to the true score matters more than getting it exactly right.
 
 **Key observations from exploration:**
 
-The score distribution is heavily skewed — 53% of reviews are 5 stars, while 1-star and 2-star reviews each make up only about 6%.
+(please refer to plots (created from visualise.py) for these)
 
-![Score Distribution](plots/1_score_distribution.png)
+The score distribution is heavily skewed — 53% of reviews are 5 stars, while 1-star and 2-star reviews each make up only about 6%. (plots/1_scoredistribution.png)
 
-Negative reviews tend to be longer — people write more when they're upset. This means text length is a useful feature:
+Negative reviews tend to be longer. This means text length is a useful feature. (plots/2_text_length_by_score.png)
 
-![Text Length by Score](plots/2_text_length_by_score.png)
 
-Users have consistent biases. Some reviewers are harsh (average around 2 stars), others are generous (always give 5). This is a recommender-system insight from the collaborative filtering lecture:
+Users have consistent biases. Some reviewers are harsh (average around 2 stars), others are generous (always give 5). This is a recommender-system insight from the collaborative filtering lecture (plots/3_user_bias.png)
 
-![User Bias Distribution](plots/3_user_bias.png)
-
-Products also have consistent scores — some are universally loved, others universally disliked:
-
-![Product Bias Distribution](plots/4_product_bias.png)
+Products also have consistent scores — some are universally loved, others universally disliked (plots/4_product_bias.png)
 
 I checked user/product overlap between train and test: **70% of test users** and **89% of test products** appear in the training data, so bias features are useful for most predictions.
 
----
 
 ### Step 2: Finding Key Features
 
-I added features one at a time and only kept each one if it reduced RMSE on a held-out validation set. This is the incremental feature validation approach from the TA midterm review slides.
+Features were added one at a time and only kept each one if it reduced RMSE on a held-out validation set. (plots/7_ablation.png)
 
-![Feature Ablation](plots/7_ablation.png)
+**Text Features: TF-IDF (Term Frequency–Inverse Document Frequency):**
 
-**Text Features — TF-IDF (Term Frequency–Inverse Document Frequency):**
+TF-IDF converts review text into numbers. Each review becomes a vector where each dimension represents a word or phrase, weighted by how important it is. 
+(A word like "amazing" that appears in one review but rarely across all reviews gets a high weight. A word like "the" that appears everywhere gets essentially zero weight.)
 
-TF-IDF converts review text into numbers. Each review becomes a vector where each dimension represents a word or phrase, weighted by how important it is. A word like "amazing" that appears in one review but rarely across all reviews gets a high weight. A word like "the" that appears everywhere gets essentially zero weight.
-
-I used **three separate TF-IDF vectorizers** to capture different signals:
+ **three separate TF-IDF vectorizers** were used to capture different signals:
 
 1. **Lowercase word TF-IDF** (100K features): Standard approach. Unigrams ("great"), bigrams ("great movie"), and trigrams ("waste of time"). Trigrams were important — "not good" and "not bad" have very different meanings that unigrams miss.
 
@@ -96,11 +91,10 @@ TF-IDF parameters (selected via grid search on holdout validation):
 
 All numeric features are scaled with `StandardScaler` (mean=0, std=1) before combining with TF-IDF. This prevents large-valued features (text_len can be thousands) from dominating small-valued ones (TF-IDF is 0–1). The TA emphasized scaling each feature block separately before combining.
 
----
 
 ### Step 3: Selecting the Model
 
-Since the evaluation metric is RMSE, I treated this as a **regression problem** rather than classification. Predicting 4.3 when the answer is 5 gives RMSE contribution of 0.7, much better than predicting 1 (RMSE contribution of 4.0). Continuous predictions minimize RMSE better than rounding to integers.
+Since the evaluation metric is RMSE, I treated this as a **regression problem** rather than classification. Continuous predictions minimize RMSE better than rounding to integers.
 
 I tested multiple models from the course:
 
@@ -112,25 +106,22 @@ I tested multiple models from the course:
 | Ridge Regression (alone) | 0.731 | Strong baseline — handles high-dimensional TF-IDF well |
 | **Ridge + Random Forest stacking** | **0.700** | **Best — RF learns non-linear corrections** |
 
-**Why stacking works:** Ridge Regression is a linear model. It can learn "if word X appears, add 0.3 to the score" but it can't capture interactions. For example, a harsh reviewer (user_avg = 2.0) writing positive text ("loved it!") creates a conflict — Ridge averages these signals linearly. Random Forest can learn non-linear rules like "when Ridge predicts 4.5 but user_avg is low, adjust down."
+**Why stacking works:** Ridge Regression is a linear model. For example, a harsh reviewer (user_avg = 2.0) writing positive text ("loved it!") creates a conflict — Ridge averages these signals linearly. Random Forest can learn non-linear rules like "when Ridge predicts 4.5 but user_avg is low, adjust down."
 
 The stacking architecture:
 - **Stage 1 — Ridge (alpha=5):** Processes the full 250K feature space (TF-IDF + numeric). Outputs a single prediction per review.
 - **Stage 2 — Random Forest (500 trees, depth=15):** Takes Ridge's prediction plus the 10 numeric features (11 inputs total) and learns corrections.
 
-Random Forest is an ensemble of decision trees using **bagging** (bootstrap aggregating) — NOT boosting. Each tree is trained on a random subset of the data and random subset of features, then predictions are averaged. This is a fundamentally different technique from boosting.
-
----
+Random Forest is an ensemble of decision trees using **bagging** (bootstrap aggregating). Each tree is trained on a random subset of the data and random subset of features, then predictions are averaged. 
 
 ### Step 4: Assumptions
 
-- Star ratings are ordinal — being numerically close matters, so regression is better than classification for RMSE
+- Star ratings are ordinal, being numerically close matters, so regression is better than classification for RMSE
 - Summary text carries more sentiment per word than body text (hence 3x repetition)
 - User and product review biases are stable enough to generalize from training to test data
 - Capitalization and character-level patterns carry sentiment information beyond word content
 - The public leaderboard (70% of test data) is representative of the private leaderboard (30%)
 
----
 
 ### Step 5: Tuning Model Parameters
 
@@ -152,7 +143,6 @@ All tuning was done on local validation sets, NOT by submitting to Kaggle.
 - `n_estimators`: 200 vs 500 vs 1000 → 500 (diminishing returns after)
 - `max_depth`: 10, 12, 15, 20, None → 15 best
 
----
 
 ### Step 6: Validating the Model
 
@@ -164,14 +154,10 @@ I used three validation approaches:
 
 3. **Local-vs-Kaggle comparison** to check for overfitting. Once I fixed data leakage (leave-one-out encoding), local CV and Kaggle public score matched within ±0.005 every time.
 
-![CV Stability](plots/9_cv_stability.png)
-
 Final model 5-fold CV: **0.700 ± 0.005**  
 Kaggle public: **0.697**
 
 The close match means the model generalizes well and should hold on the private leaderboard.
-
----
 
 ### What Was Tried and Discarded
 
@@ -184,11 +170,8 @@ The close match means the model generalizes well and should hold on the private 
 | Blending Ridge + LogisticRegression | 0.73+ | No improvement over Ridge alone |
 | Separate TF-IDF for summary vs text | 0.76 | Combined approach captured cross-feature patterns better |
 
----
+### Model Progression (plots/8_model_progression.png)
 
-### Model Progression
-
-![Model Progression](plots/8_model_progression.png)
 
 | Version | Key Changes | Kaggle RMSE |
 |---------|-------------|-------------|
@@ -199,13 +182,13 @@ The close match means the model generalizes well and should hold on the private 
 
 Each version's code is preserved in the `versions/` directory.
 
----
 
 ## Files
 
 | File | Purpose |
 |------|---------|
-| `predict.py` | Final pipeline — run this to generate submission.csv |
+| `predict.py` | Final pipeline |
+| `finalcodetemplate.ipynb` | whole code with starter code template |
 | `visualize.py` | Generates all plots referenced in this README |
 | `versions/predict_v1.py` | Version 1: Ridge + bigrams (RMSE 0.781) |
 | `versions/predict_v2.py` | Version 2: + trigrams (RMSE 0.753) |
