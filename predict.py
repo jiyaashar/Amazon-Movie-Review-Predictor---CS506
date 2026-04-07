@@ -1,8 +1,4 @@
-"""
-CS506 Spring 2026 Applied Midterm - FINAL VERSION
-Ridge + RandomForest stacking (bagging, not boosting)
-Kaggle Public: 0.697 | Private: 0.709
-"""
+
 import pandas as pd
 import numpy as np
 from scipy.sparse import hstack, csr_matrix
@@ -97,14 +93,14 @@ def main():
     X_test = hstack([X_test_lower, X_test_upper, X_test_char, csr_matrix(test_numeric)], format="csr")
     print(f"Total features: {X_train.shape[1]}")
 
-    # Stage 1: Ridge
+    #1: Ridge
     print("Stage 1: Ridge (alpha=5)...")
     ridge = Ridge(alpha=5)
     ridge.fit(X_train, y)
     ridge_pred_train = np.clip(ridge.predict(X_train), 1, 5)
     ridge_pred_test = np.clip(ridge.predict(X_test), 1, 5)
 
-    # Stage 2: Random Forest (bagging, NOT boosting)
+    #2: Random Forest 
     print("Stage 2: Random Forest stacking...")
     stack_train = np.column_stack([ridge_pred_train, train_numeric])
     stack_test = np.column_stack([ridge_pred_test, test_numeric])
