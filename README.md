@@ -1,4 +1,4 @@
-# Jiya Ashar Applied Midterm
+# README
 
 **Kaggle Public RMSE: 0.697 | Best Rank: #13**
 
