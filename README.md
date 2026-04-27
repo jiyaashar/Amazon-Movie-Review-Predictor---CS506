@@ -1,6 +1,6 @@
 # README
 
-**Kaggle Public RMSE: 0.697 | Best Rank: #13**
+** Kaggle Public RMSE: 0.697 **
 
 ## How to Run
 
